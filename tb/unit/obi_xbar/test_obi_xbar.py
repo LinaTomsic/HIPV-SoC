@@ -5,10 +5,7 @@
 # configurable latency). Ports are packed vectors, so master m and
 # slave s are accessed through the slice helpers below.
 #
-# Run:  make               (fixed priority, data over fetch)
-#       make ARB_POLICY=1  (round robin)
-
-import os
+# Run:  make   (fixed priority, data over fetch)
 
 import cocotb
 from cocotb.clock import Clock
@@ -16,8 +13,6 @@ from cocotb.triggers import RisingEdge, FallingEdge, Timer
 
 from socmap import (MASTER_D, MASTER_I, SLAVE, NUM_MASTERS, NUM_SLAVES,
                     REGIONS, base)
-
-POLICY = int(os.environ.get("ARB_POLICY", "0"))
 
 
 # --- helpers for the flattened ports ---------------------------------
@@ -212,9 +207,8 @@ async def test_contention_same_slave(dut):
     await ti
 
     assert len(order) == 2, "both masters must complete"
-    if POLICY == 0:
-        assert order[0] == MASTER_D, \
-            "fixed priority must serve the data master first"
+    assert order[0] == MASTER_D, \
+        "fixed priority must serve the data master first"
 
 
 @cocotb.test()

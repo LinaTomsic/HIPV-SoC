@@ -42,9 +42,5 @@ package hipv_soc_pkg;
   localparam logic [31:0] GPIO_BASE  = 32'h2000_2000;
   localparam logic [31:0] GPIO_SIZE  = 32'h0000_1000;  // 4 KiB
 
-  // arbitration policy (ARB_POLICY parameter of obi_arbiter)
-  localparam int unsigned ARB_FIXED       = 0;  // lowest master index wins
-  localparam int unsigned ARB_ROUND_ROBIN = 1;  // rotating priority
-
 endpackage
 /* verilator lint_on UNUSEDPARAM */

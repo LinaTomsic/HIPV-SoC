@@ -78,8 +78,8 @@ into the bitstream, exactly as `docs/MEMORY.md` intends.
 
 | Concern | What it does |
 |---------|--------------|
-| Clock | The board clock drives the SoC directly. The XDC constrains it at **50.00 MHz** (20.00 ns). See "Clock frequency" below. |
-| Reset | `CPU_RESETN` is active-low; two flops synchronise it into the SoC clock domain and it is inverted to the SoC's active-high `reset`. |
+| Clock | `clkgen` (an MMCM) turns the 100 MHz board clock into the **50 MHz** SoC clock. `NO_CLKGEN` leaves it out and clocks the SoC at 100 MHz. See "Clock frequency" below. |
+| Reset | `CPU_RESETN` is active-low; two flops synchronise it into the SoC clock domain and it is inverted to the SoC's active-high `reset`. Reset is also held while the clock block is not `Locked`. |
 | Power-on | A 4-bit counter holds reset for 15 SoC clocks after configuration, so the SoC starts cleanly even if the button is never pressed. |
 | GPIO | 8 slide switches → `GpioIn`, 8 LEDs ← `GpioOut`. |
 | UART | `uart_tx` → D4 (Digilent's `UART_RXD_OUT`), `uart_rx` ← C4 (`UART_TXD_IN`). The naming is from the USB bridge's point of view, which is easy to get backwards. |
@@ -91,24 +91,55 @@ conversion path.
 Pin assignments in `fpga/anvil/Nexys-A7-100T-Master.xdc` are taken from the Digilent
 master XDC shipped with Anvil.
 
-> **Clock frequency.** Two different numbers both matter here, and they are not the
-> same thing:
->
-> - **The physical clock reaching the SoC is 100 MHz.** `top.sv` feeds the Nexys A7's
->   on-board oscillator (`CLK100MHZ`, pin E3) straight into the SoC with no divider.
->   `CPU_HZ` in `sw/rules.mk` and `sw/bsp/bsp.h` (default `100000000`) must match this —
->   it is what the BSP uses to compute the UART divider and delays.
-> - **The XDC's `create_clock -period 20.00` (50 MHz) is only a timing-closure
->   target**, not an actual divider — it tells place/route what margin to verify,
->   while the silicon still toggles every 10 ns. A 100 MHz *constraint* (10 ns) was
->   tried and does not close timing, which is why the constraint stays at 50 MHz even
->   though the real clock is faster; see `KnownBugs.md` (`BUG-CLOCK`) for the
->   consequences of that gap.
->
-> `CPU_HZ` previously defaulted to `50000000` to match the XDC constraint instead of
-> the real clock, which halved every baud rate and delay on hardware: readable UART
-> output needed the terminal set to **twice** the configured baud. If that symptom
-> ever reappears, `CPU_HZ` has drifted from the real clock again.
+### Clock frequency
+
+The Nexys A7's oscillator (`CLK100MHZ`, pin E3) runs at 100 MHz, and the XDC constrains
+that pin at 10 ns. `fpga/anvil/clkgen.sv` instantiates an `MMCME2_ADV`
+(VCO = 100 MHz x 10 = 1000 MHz, output = 1000 / 20 = **50 MHz**) and a `BUFG`. It uses
+`MMCME2_ADV` directly because the `MMCME2_BASE` wrapper does not pack in the Anvil flow. `top.sv`
+clocks the SoC and the reset logic from that 50 MHz output, and holds reset until the
+MMCM reports `Locked`.
+
+| Build | SoC clock | `CPU_HZ` for software |
+|-------|-----------|-----------------------|
+| default (clock block) | 50 MHz | `50000000` (the default in `sw/rules.mk` and `sw/bsp/bsp.h`) |
+| `--no-clkgen` | 100 MHz | `100000000`, pass `CPU_HZ=100000000` to the software build |
+
+`CPU_HZ` is what the BSP uses to compute the UART divider and delays, so it has to match
+the clock the SoC really runs at. If UART output is readable only at twice or half the
+configured baud, `CPU_HZ` has drifted from the real clock (see `KnownBugs.md`,
+`BUG-CLOCK`).
+
+### Building without the clock block
+
+To analyse timing with the SoC on the raw 100 MHz board clock, build without the MMCM:
+
+```sh
+make APP=hello CLKGEN=0 fpga          # software with CPU_HZ=100000000, then the flow with --no-clkgen
+make APP=hello CLKGEN=0 all           # ... and flash the board
+```
+
+`CLKGEN` is `1` by default, which uses the clock block. `CLKGEN=0` builds the software
+with `CPU_HZ=100000000` (set `CPU_HZ` to override) and runs the flow with `--no-clkgen`,
+so the two cannot disagree. The software objects are rebuilt whenever `CPU_HZ` changes.
+Without the top-level Makefile, the same build is:
+
+```sh
+make -C sw/examples/hello CPU_HZ=100000000
+python3 scripts/anvil_flow.py build --firmware sw/examples/hello/build/hello.hex --no-clkgen
+```
+
+`--no-clkgen` defines `NO_CLKGEN` for sv2v. In `top.sv`, `NO_CLKGEN` replaces the
+`clkgen` instance with `SocClk = clk` and `Locked = 1`, and `clkgen.sv` is left out of
+the build. The XDC is the same for both builds. The timing report then checks the SoC
+clock at the real 100 MHz, 10 ns, and shows the true slack of the critical path (see
+"Things to expect on first bring-up"). With the clock block, the tools derive the 50 MHz
+SoC clock from the same 10 ns input constraint.
+
+To run `NO_CLKGEN` outside the Anvil script, for example in a simulator or Verilator
+lint, pass `-DNO_CLKGEN` to the tool and do not compile `clkgen.sv`. The Verilator
+testbench in `tb/fpga` does this, because Verilator has no MMCM model, so the MMCM path
+is only exercised on hardware.
 
 ## Build flow
 
@@ -127,6 +158,7 @@ python3 scripts/anvil_flow.py prepare        # stop after flattening, inspect it
 python3 scripts/anvil_flow.py clean          # remove the scratch directory
 python3 scripts/anvil_flow.py build --firmware sw/examples/blink/build/blink.hex
 python3 scripts/anvil_flow.py build --work /tmp/hipv --keep --sv2v /path/to/sv2v
+python3 scripts/anvil_flow.py build --no-clkgen   # no MMCM, SoC at 100 MHz
 ```
 
 What a run does, in order:
@@ -134,7 +166,8 @@ What a run does, in order:
 1. wipe the scratch project directory (`--keep` skips this, for debugging);
 2. check every source has a unique basename — flattening needs that, and the script
    fails loudly rather than silently overwriting a file;
-3. run sv2v once over packages + RTL + `top.sv` into the project root;
+3. run sv2v once over packages + RTL + `top.sv` + `clkgen.sv` into the project root
+   (`clkgen.sv` and the `NO_CLKGEN` define depend on `--no-clkgen`);
 4. delete the empty files the packages leave behind (by name — an empty output for
    anything else is an error, since it means the conversion went wrong);
 5. copy `config.json` (with an empty module list), the XDC, and the firmware image;
@@ -163,14 +196,15 @@ testbench, and both are easy to trip over:
 ## Things to expect on first bring-up
 
 - **Baud rate.** The BSP computes the UART divider as `CPU_HZ / BAUD`, rounded down to
-  a multiple of 16 (the receiver oversamples ×16). The defaults (`CPU_HZ=100000000`,
-  `BAUD=19200`) give 5200 clock cycles per bit, 0.16 % off 19200 baud. Set the terminal
+  a multiple of 16 (the receiver oversamples ×16). The defaults (`CPU_HZ=50000000`,
+  `BAUD=19200`) give 2592 clock cycles per bit, 0.16 % off 19200 baud. Set the terminal
   to 19200 8N1. A `CPU_HZ` that doesn't match the real clock garbles every character —
   readable at exactly double the configured baud is the signature of `CPU_HZ` being
   half the real clock (see `KnownBugs.md`, `BUG-CLOCK`).
-- **Timing closure.** The design meets the 20 ns (50 MHz) *constraint* used for
-  synthesis closure; a 100 MHz constraint does not
-  close. The likely critical path is the crossbar's combinational grant path into the
+- **Timing closure.** The default build runs the SoC at 50 MHz (20 ns). Earlier builds
+  fed the 100 MHz board clock straight into the SoC while constraining 20 ns, and a real
+  100 MHz clock was found not to close timing. Use `--no-clkgen` to see the slack at
+  100 MHz. The likely critical path is the crossbar's combinational grant path into the
   RAM.
 - **Reset button.** `CPU_RESETN` is active-low, and is the red button, not one of
   the coloured push buttons.

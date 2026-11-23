@@ -17,7 +17,7 @@ Pedagogical 5-stage pipelined RV32I core and SoC, developed for lectures.
 |-----------|-------|
 | ifu, idu, ieu, lsu, wbu, hazard, hipv_core | implemented + tested |
 | interconnect (obi_xbar, decoder, arbiter) | implemented + tested |
-| peripherals (obi_uart, obi_gpio, obi_timer + SoC adapters) | implemented + tested |
+| peripherals (uart, gpio, timer) | implemented + tested |
 | memory (unified dual-port RAM + OBI wrapper, synth-time init) | implemented + tested |
 | hipv_soc top level (core + xbar + RAM + uart/timer/gpio) | implemented + tested |
 | software: BSP, linker script, C examples running on the SoC | implemented + tested |

@@ -1,4 +1,4 @@
-# cocotb testbench for the timer wrapper around the obi_timer core.
+# cocotb testbench for the timer peripheral.
 #
 # Register map: 0x00 CONF {bit1: reset counter, bit0: enable},
 # 0x04 COUNT_LO (ro), 0x08 COUNT_HI (ro), 0x0C CMP_LO, 0x10 CMP_HI.
@@ -8,7 +8,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, FallingEdge, ClockCycles, Timer
 
-from obi_master import obi_read, obi_write
+from obi_master import obi_check_protocol, obi_read, obi_write
 
 CONF, COUNT_LO, COUNT_HI, CMP_LO, CMP_HI = 0x00, 0x04, 0x08, 0x0C, 0x10
 ENABLE, CLEAR = 0x1, 0x2
@@ -182,3 +182,10 @@ async def test_overflow_across_32_bits(dut):
     await Timer(1, unit="ns")
     assert dut.Overflow.value == 0, \
         "Overflow ignored the high compare word"
+
+
+@cocotb.test()
+async def test_obi_protocol(dut):
+    """Back-to-back requests get one response each; no request, no response."""
+    await start(dut)
+    await obi_check_protocol(dut, 0x0)

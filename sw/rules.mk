@@ -30,13 +30,14 @@ RAM_WORDS ?= 16384
 
 # Core clock and UART baud rate. Both are compiled into the program, and
 # the simulation needs the resulting divider to decode the serial stream.
-# CPU_HZ must be the frequency actually reaching the SoC's clock pin: the
-# Nexys A7's on-board oscillator (CLK100MHZ, pin E3) drives it directly
-# with no divider, i.e. 100 MHz, even though the XDC's timing constraint
-# targets 20 ns/50 MHz for synthesis closure (see docs/FPGA.md). Getting
-# this wrong doesn't fail the build — it halves or doubles every baud
-# rate and delay on real hardware.
-CPU_HZ ?= 100000000
+# CPU_HZ must be the frequency actually reaching the SoC's clock: the
+# default FPGA build runs the SoC at 50 MHz, from the clock block (an MMCM
+# in fpga/anvil/clkgen.sv). A build without the clock block
+# (anvil_flow.py --no-clkgen) runs it at the 100 MHz board clock, and then
+# needs CPU_HZ=100000000 (see docs/FPGA.md). Getting this wrong doesn't
+# fail the build — it halves or doubles every baud rate and delay on real
+# hardware.
+CPU_HZ ?= 50000000
 BAUD   ?= 19200
 # the BSP rounds the divider down to a multiple of 16 (receiver oversampling)
 UART_DIV := $(shell echo $$(( ($(CPU_HZ) / $(BAUD)) & ~15 )))
@@ -79,10 +80,19 @@ all: $(BUILD)/$(PROG).hex $(BUILD)/$(PROG).lst
 $(BUILD):
 	@mkdir -p $(BUILD)
 
-$(BUILD)/%.o: %.c | $(BUILD)
+# CPU_HZ is compiled into the objects, so a change of CPU_HZ must rebuild
+# them. The stamp file is named after the CPU_HZ of the build: a new value
+# creates a new, newer stamp, which every object depends on.
+CPU_HZ_STAMP = $(BUILD)/.cpu_hz_$(CPU_HZ)
+
+$(CPU_HZ_STAMP): | $(BUILD)
+	@rm -f $(BUILD)/.cpu_hz_*
+	@touch $@
+
+$(BUILD)/%.o: %.c $(CPU_HZ_STAMP) | $(BUILD)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD)/%.o: %.S | $(BUILD)
+$(BUILD)/%.o: %.S $(CPU_HZ_STAMP) | $(BUILD)
 	$(CC) $(ASFLAGS) -c -o $@ $<
 
 $(BUILD)/$(PROG).elf: $(OBJS) $(SW_DIR)/link.ld

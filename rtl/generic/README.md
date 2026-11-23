@@ -12,6 +12,7 @@ updated whenever a module is added or a new user of a module appears.
 | `mux2`    | `mux2.sv`    | `WIDTH = 8` | 2-to-1 multiplexer                             |
 | `mux3`    | `mux3.sv`    | `WIDTH = 8` | 3-to-1 multiplexer, 2-bit select               |
 | `adder`   | `adder.sv`   | `WIDTH = 8` | Adder, `Y = A + B`                             |
+| `counter` | `counter.sv` | `WIDTH = 8` | Up-counter with synchronous reset and enable, built from `flopenr` + `adder` |
 
 ### Port reference
 
@@ -20,6 +21,8 @@ updated whenever a module is added or a new user of a module appears.
 - `mux2 #(WIDTH)` — `D0`, `D1`, `S` → `Y`. `Y = S ? D1 : D0`.
 - `mux3 #(WIDTH)` — `D0`, `D1`, `D2`, `S[1:0]` → `Y`. `S = 11` falls back to `D0`.
 - `adder #(WIDTH)` — `A`, `B` → `Y`. Plain combinational add, no carry out.
+- `counter #(WIDTH)` — `clk`, `reset`, `en` → `Count[WIDTH-1:0]`. Synchronous active-high
+  reset to 0; `Count` increments by one each cycle `en` is high and wraps at 2^WIDTH.
 
 ### Used by
 
@@ -43,6 +46,13 @@ updated whenever a module is added or a new user of a module appears.
 | `flopenr` | `rtl/core/lsu/lsu.sv`   | `rawreg`      | Raw OBI read data register       |
 | `flopenr` | `rtl/core/wbu/wbu.sv`   | `alureg`, `rdatareg`, `pcplus4reg`, `ctrlreg` | M/W pipeline registers |
 | `mux3`    | `rtl/core/wbu/wbu.sv`   | `resultmux`   | Writeback select (ALU / MEM / PC+4) |
+| `flopenr` | `rtl/periph/gpio.sv`    | `validreg`, `wereg`, `addrreg`, `gporeg`, `gpireg` | OBI response state, GPO and GPI registers |
+| `flopenr` | `rtl/periph/timer.sv`   | `validreg`, `wereg`, `addrreg`, `confreg`, `cmploreg`, `cmphireg` | OBI response state, CONF and compare registers |
+| `flopenr` | `rtl/periph/uart.sv`    | `validreg`, `wereg`, `addrreg`, `confreg`, `speedreg`, `txstartreg` | OBI response state, CONF and SPEED registers, delayed `tx_start` |
+| `flopenr` | `rtl/periph/uart_system.sv` | `one_word_buffer` | TX/RX one-word buffer in `interface_circuit` |
+| `counter` | `rtl/periph/timer.sv`   | `cnt`         | 64-bit timer counter |
+| `adder`   | `rtl/generic/counter.sv` | `incr`       | Counter increment |
+| `flopenr` | `rtl/generic/counter.sv` | `cntreg`     | Counter register |
 
 ### Conventions for adding a module
 

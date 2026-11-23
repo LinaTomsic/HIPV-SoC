@@ -38,6 +38,7 @@ Usage:
     scripts/anvil_flow.py build --firmware sw/examples/hello/build/hello.hex
     scripts/anvil_flow.py build --board nexys-50t   # target the 50T instead
     scripts/anvil_flow.py build --keep       # do not wipe first (debugging)
+    scripts/anvil_flow.py build --no-clkgen  # no MMCM: SoC clocked at 100 MHz
 
 --board picks the target device (default: nexys-100t, matching
 fpga/anvil/config.json). The part/target/ofl_board fields that go with it
@@ -76,10 +77,7 @@ RTL = [
     "rtl/generic/mux2.sv",
     "rtl/generic/mux3.sv",
     "rtl/generic/adder.sv",
-    # std-lib primitives used by the peripheral cores
-    "rtl/stdlib/register.sv",
-    "rtl/stdlib/register_wclear.sv",
-    "rtl/stdlib/cntr.sv",
+    "rtl/generic/counter.sv",
     # unified memory
     "rtl/mem/sync_dual_port_RAM.sv",
     "rtl/mem/obi_ram_port.sv",
@@ -104,17 +102,19 @@ RTL = [
     "rtl/interconnect/obi_arbiter.sv",
     "rtl/interconnect/obi_xbar.sv",
     # peripherals
-    "rtl/periph/obi_uart.sv",
     "rtl/periph/uart_system.sv",
+    "rtl/periph/uarttx.sv",
+    "rtl/periph/uartrx.sv",
     "rtl/periph/uart.sv",
-    "rtl/periph/obi_timer.sv",
     "rtl/periph/timer.sv",
-    "rtl/periph/obi_gpio.sv",
     "rtl/periph/gpio.sv",
     # SoC and board wrapper
     "rtl/top/hipv_soc.sv",
     "fpga/anvil/top.sv",
 ]
+
+# MMCM clock block, left out of the build with --no-clkgen
+CLKGEN = "fpga/anvil/clkgen.sv"
 
 DEFAULT_FIRMWARE = "sw/examples/hello/build/hello.hex"
 
@@ -178,14 +178,16 @@ def run(cmd, cwd=None, quiet=False):
         die(f"command failed with exit {result.returncode}: {' '.join(cmd)}")
 
 
-def prepare(work, firmware, sv2v, board=None, board_db=None, keep=False):
+def prepare(work, firmware, sv2v, board=None, board_db=None, keep=False,
+            clkgen=True):
     """Wipe the scratch project, flatten, convert, and assemble it."""
     if not keep and os.path.isdir(work):
         shutil.rmtree(work)
     os.makedirs(work, exist_ok=True)
     print(f"scratch project: {work}" + ("  (kept)" if keep else "  (wiped)"))
 
-    sources = [os.path.join(ROOT, f) for f in PACKAGES + RTL]
+    sources = [os.path.join(ROOT, f)
+               for f in PACKAGES + RTL + ([CLKGEN] if clkgen else [])]
     missing = [f for f in sources if not os.path.isfile(f)]
     if missing:
         die("missing sources:\n  " + "\n  ".join(missing))
@@ -193,7 +195,11 @@ def prepare(work, firmware, sv2v, board=None, board_db=None, keep=False):
 
     # one sv2v pass over the whole design, straight into the project root
     print(f"sv2v: converting {len(sources)} files in one pass")
-    run([sv2v] + sources + ["-w", work])
+    defines = [] if clkgen else ["--define=NO_CLKGEN"]
+    if not clkgen:
+        print("clock block: left out (NO_CLKGEN), the SoC runs from the "
+              "board clock")
+    run([sv2v] + defines + sources + ["-w", work])
 
     produced = sorted(glob.glob(os.path.join(work, "*.v")))
     if not produced:
@@ -286,6 +292,10 @@ def main():
     ap.add_argument("--anvil", help="path to anvil")
     ap.add_argument("--keep", action="store_true",
                     help="do not wipe the scratch dir first (debugging)")
+    ap.add_argument("--no-clkgen", action="store_true",
+                    help="leave out the MMCM clock block (defines NO_CLKGEN): "
+                         "the SoC runs from the 100 MHz board clock, for "
+                         "timing analysis without the clock block")
     ap.add_argument("--rebuild", action="store_true",
                     help="for program: flatten/convert/anvil-build before "
                          "flashing, instead of reusing the existing build")
@@ -321,7 +331,7 @@ def main():
     board_db = load_board_db(anvil)
     work = prepare(args.work, args.firmware, sv2v,
                    board=BOARD_NAMES[args.board], board_db=board_db,
-                   keep=args.keep)
+                   keep=args.keep, clkgen=not args.no_clkgen)
 
     if args.action == "prepare":
         print(f"\nprepared. To build by hand:\n  cd {os.path.relpath(work)} "

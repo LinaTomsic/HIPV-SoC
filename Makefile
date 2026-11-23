@@ -10,10 +10,17 @@
 #   make program-nexys100t             # sw -> fpga -> program for the Nexys A7-100T
 #   make program-nexys50t              # sw -> fpga -> program for the Nexys A7-50T
 #   make program-host                  # flash with a host openFPGALoader, bypassing Anvil
+#   make APP=hello CLKGEN=0 all        # no MMCM clock block: SoC runs at the 100 MHz board clock
 #
 # BOARD selects the target device: nexys-100t (default) or nexys-50t. It
 # is forwarded to anvil_flow.py --board, which looks up the matching
 # part/constraints in Anvil's boards.json.
+#
+# CLKGEN selects the SoC clock: 1 (default) uses the MMCM clock block, so the
+# SoC runs at 50 MHz; 0 leaves it out (anvil_flow.py --no-clkgen), so the SoC
+# runs at the 100 MHz board clock, for timing analysis. The software is
+# built with the matching CPU_HZ (50000000 or 100000000); set CPU_HZ to
+# override. See docs/FPGA.md.
 #
 # The same targets run inside the Docker toolchain image (docker/):
 #   make docker-build        # build the image once
@@ -22,8 +29,19 @@
 #
 # APP names a directory under sw/examples/.
 
-APP   ?= blink
-BOARD ?= nexys-100t
+APP    ?= blink
+BOARD  ?= nexys-100t
+CLKGEN ?= 1
+
+ifeq ($(CLKGEN),1)
+  FLOW_CLKGEN :=
+  SW_CPU_HZ   := $(or $(CPU_HZ),50000000)
+else ifeq ($(CLKGEN),0)
+  FLOW_CLKGEN := --no-clkgen
+  SW_CPU_HZ   := $(or $(CPU_HZ),100000000)
+else
+  $(error Unknown CLKGEN '$(CLKGEN)' -- use 1 (clock block) or 0 (no clock block))
+endif
 
 SW_DIR     := sw/examples/$(APP)
 FIRMWARE   := $(SW_DIR)/build/$(APP).hex
@@ -51,10 +69,10 @@ export HIPV_DOCKER_IMAGE := $(DOCKER_IMAGE)
 all: sw fpga program
 
 sw:
-	$(MAKE) -C $(SW_DIR)
+	$(MAKE) -C $(SW_DIR) CPU_HZ=$(SW_CPU_HZ)
 
 fpga: sw
-	python3 $(ANVIL_FLOW) build --firmware $(FIRMWARE) --board $(BOARD)
+	python3 $(ANVIL_FLOW) build --firmware $(FIRMWARE) --board $(BOARD) $(FLOW_CLKGEN)
 
 program:
 	python3 $(ANVIL_FLOW) program
@@ -87,4 +105,4 @@ docker-shell:
 
 # docker-<target>: run `make <target>` inside the container
 docker-%:
-	docker/run.sh make $* APP=$(APP) BOARD=$(BOARD)
+	docker/run.sh make $* APP=$(APP) BOARD=$(BOARD) CLKGEN=$(CLKGEN)

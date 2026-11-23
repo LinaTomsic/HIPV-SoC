@@ -61,19 +61,19 @@ muxing, busy tracking and response routing are all `generate`d per slave.
 ## 3. The slave module (`rtl/periph/`)
 
 A slave must speak the OBI subset the crossbar uses: accept an address phase
-(`Req`/`Gnt`), give exactly **one** `Rvalid` response per granted request (also for
-writes), and tolerate at most one outstanding transaction (the crossbar's `SlaveBusy`
-guarantees no second grant before the response).
+(`Req`/`Gnt`) and give exactly **one** `Rvalid` response per accepted request (also for
+writes). The crossbar's `SlaveBusy` keeps a second request away until the response has
+come back, but a slave should not depend on that.
 
-The simplest compliant behaviour: always grant, respond one cycle later. Template,
-following the register-slave pattern:
+The simplest compliant behaviour: always ready, respond one cycle later. This is the
+pattern `uart`, `gpio` and `timer` use. Template:
 
 ```systemverilog
 ///////////////////////////////////////////////////////////////////////
 // pwm
 //
 // Purpose: <one line>. OBI slave, always-ready, 1-cycle response.
-// Register map (word offsets within the region):
+// Register map (byte offsets within the region):
 //   0x0  CTRL   RW
 //   0x4  PERIOD RW
 //   0x8  DUTY   RW
@@ -92,41 +92,45 @@ module pwm (input  logic        clk, reset,
             // function side
             output logic        PwmOut);
 
-  logic [31:0] CtrlReg, PeriodReg, DutyReg;
-  logic [3:0]  AddrReg;          // captured word-offset bits for the read mux
+  // register word indices (ObiAddr[6:2])
+  localparam logic [4:0] CTRL = 5'd0, PERIOD = 5'd1, DUTY = 5'd2;
 
-  // always ready: grant combinationally, respond next cycle
-  assign ObiGnt = ObiReq;
+  logic        Accept, WeQ;
+  logic [4:0]  AddrQ;
+  logic        WrCtrl, WrPeriod, WrDuty;
+  logic [31:0] Ctrl, Period, Duty;
 
-  always_ff @(posedge clk)
-    if (reset) ObiRvalid <= 1'b0;
-    else ObiRvalid <= ObiReq & ObiGnt;
+  // ---- OBI slave interface ----
+  // Every access completes in one cycle, so a new request can always be
+  // accepted. Gnt does not depend on Req.
+  assign ObiGnt = 1'b1;
+  assign Accept = ObiReq & ObiGnt;
 
-  // register writes (decode word offset ObiAddr[11:2] as needed)
-  always_ff @(posedge clk)
-    if (reset) begin
-      CtrlReg   <= 32'b0;
-      PeriodReg <= 32'b0;
-      DutyReg   <= 32'b0;
-    end else if (ObiReq & ObiGnt & ObiWe)
-      case (ObiAddr[3:2])
-        2'd0: CtrlReg   <= ObiWdata;
-        2'd1: PeriodReg <= ObiWdata;
-        2'd2: DutyReg   <= ObiWdata;
-        default: ;
+  // the response follows the accepted request one cycle later
+  flopenr #(1) validreg(.clk(clk), .reset(reset), .en(1'b1),   .D(Accept),       .Q(ObiRvalid));
+  flopenr #(1) wereg   (.clk(clk), .reset(reset), .en(Accept), .D(ObiWe),        .Q(WeQ));
+  flopenr #(5) addrreg (.clk(clk), .reset(reset), .en(Accept), .D(ObiAddr[6:2]), .Q(AddrQ));
+
+  // ---- writes: decoded in the address phase ----
+  assign WrCtrl   = Accept & ObiWe & (ObiAddr[6:2] == CTRL);
+  assign WrPeriod = Accept & ObiWe & (ObiAddr[6:2] == PERIOD);
+  assign WrDuty   = Accept & ObiWe & (ObiAddr[6:2] == DUTY);
+
+  flopenr #(32) ctrlreg  (.clk(clk), .reset(reset), .en(WrCtrl),   .D(ObiWdata), .Q(Ctrl));
+  flopenr #(32) periodreg(.clk(clk), .reset(reset), .en(WrPeriod), .D(ObiWdata), .Q(Period));
+  flopenr #(32) dutyreg  (.clk(clk), .reset(reset), .en(WrDuty),   .D(ObiWdata), .Q(Duty));
+
+  // ---- reads: selected in the response phase ----
+  always_comb begin
+    ObiRdata = '0;
+    if (ObiRvalid & ~WeQ)
+      case (AddrQ)
+        CTRL:    ObiRdata = Ctrl;
+        PERIOD:  ObiRdata = Period;
+        DUTY:    ObiRdata = Duty;
+        default: ObiRdata = '0;
       endcase
-
-  // capture the offset in the address phase, mux the read data with it
-  always_ff @(posedge clk)
-    if (ObiReq & ObiGnt) AddrReg <= ObiAddr[5:2];
-
-  always_comb
-    case (AddrReg[1:0])
-      2'd0:    ObiRdata = CtrlReg;
-      2'd1:    ObiRdata = PeriodReg;
-      2'd2:    ObiRdata = DutyReg;
-      default: ObiRdata = 32'b0;
-    endcase
+  end
 
   // ... the actual PWM counter/comparator goes here ...
 endmodule
@@ -136,8 +140,12 @@ Notes:
 
 - **Writes get a response too.** The LSU waits for `Rvalid` on stores; a slave that
   only responds to reads hangs the pipeline on the first `sw`.
-- **Capture the address at grant.** `ObiAddr` is only guaranteed during the address
-  phase; the read mux must use the captured copy, not the live bus.
+- **Capture the address when the request is accepted.** `ObiAddr` is only guaranteed
+  during the address phase; the read mux must use the captured copy (`AddrQ`), not the
+  live bus.
+- **`Gnt` is independent of `Req`.** The template is always ready, so `ObiGnt = 1'b1`.
+  A slave that needs wait states drives its own ready signal there. A transfer happens
+  when `ObiReq & ObiGnt`.
 - `ObiBe` may be ignored by simple peripherals (word-only registers) — say so in the
   banner. Memories must honour it.
 - A slower slave (e.g. one doing a real bus access) may hold off `ObiGnt` or delay
@@ -159,7 +167,7 @@ REGIONS = { ...,
 
 ```sh
 cd tb/unit/obi_decoder && make          # extents, one-hot, holes
-cd ../obi_xbar && make && make ARB_POLICY=1
+cd ../obi_xbar && make
 ```
 
 `test_routing_per_slave` and friends iterate over `SLAVE`/`REGIONS`, so the new slave

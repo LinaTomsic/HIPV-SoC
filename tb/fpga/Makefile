@@ -14,9 +14,7 @@ VERILOG_SOURCES = $(TOPLEVEL_DIR)/config/periph.vlt \
                   $(TOPLEVEL_DIR)/rtl/generic/mux2.sv \
                   $(TOPLEVEL_DIR)/rtl/generic/mux3.sv \
                   $(TOPLEVEL_DIR)/rtl/generic/adder.sv \
-                  $(TOPLEVEL_DIR)/rtl/stdlib/register.sv \
-                  $(TOPLEVEL_DIR)/rtl/stdlib/register_wclear.sv \
-                  $(TOPLEVEL_DIR)/rtl/stdlib/cntr.sv \
+                  $(TOPLEVEL_DIR)/rtl/generic/counter.sv \
                   $(TOPLEVEL_DIR)/rtl/mem/sync_dual_port_RAM.sv \
                   $(TOPLEVEL_DIR)/rtl/mem/obi_ram_port.sv \
                   $(TOPLEVEL_DIR)/rtl/mem/obi_ram.sv \
@@ -37,18 +35,18 @@ VERILOG_SOURCES = $(TOPLEVEL_DIR)/config/periph.vlt \
                   $(TOPLEVEL_DIR)/rtl/interconnect/obi_decoder.sv \
                   $(TOPLEVEL_DIR)/rtl/interconnect/obi_arbiter.sv \
                   $(TOPLEVEL_DIR)/rtl/interconnect/obi_xbar.sv \
-                  $(TOPLEVEL_DIR)/rtl/periph/obi_uart.sv \
                   $(TOPLEVEL_DIR)/rtl/periph/uart_system.sv \
+                  $(TOPLEVEL_DIR)/rtl/periph/uarttx.sv \
+                  $(TOPLEVEL_DIR)/rtl/periph/uartrx.sv \
                   $(TOPLEVEL_DIR)/rtl/periph/uart.sv \
-                  $(TOPLEVEL_DIR)/rtl/periph/obi_timer.sv \
                   $(TOPLEVEL_DIR)/rtl/periph/timer.sv \
-                  $(TOPLEVEL_DIR)/rtl/periph/obi_gpio.sv \
                   $(TOPLEVEL_DIR)/rtl/periph/gpio.sv \
                   $(TOPLEVEL_DIR)/rtl/top/hipv_soc.sv \
                   $(TOPLEVEL_DIR)/fpga/anvil/top.sv
 
 # Small RAM keeps elaboration fast; the FPGA build uses the full 64 KiB.
-COMPILE_ARGS += -GRAM_ADDR_WIDTH=10 -GINIT_FILE=\"$(INIT_FILE)\"
+# NO_CLKGEN: Verilator has no MMCM model, so the SoC runs from the board clock.
+COMPILE_ARGS += -DNO_CLKGEN -GRAM_ADDR_WIDTH=10 -GINIT_FILE=\"$(INIT_FILE)\"
 
 include $(TOPLEVEL_DIR)/tb/common/Makefile.include
 

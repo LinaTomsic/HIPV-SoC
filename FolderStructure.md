@@ -43,11 +43,8 @@
      - `hipv_core.sv` — core top-level, connects the stages above
    - `rtl/mem/` — RAM primitives and the unified dual-port memory with its OBI
      wrapper (`obi_ram`); see `docs/MEMORY.md`
-   - `rtl/periph/` — peripherals: `obi_uart`/`obi_gpio`/`obi_timer` cores (from the
-     author's standalone repos) with `uart.sv`/`gpio.sv`/`timer.sv` SoC adapters;
-     see `rtl/periph/README.md`
-   - `rtl/stdlib/` — imported std-lib primitives (`register`, `cntr`) the peripheral
-     cores depend on
+   - `rtl/periph/` — OBI slave peripherals `uart.sv`, `gpio.sv`, `timer.sv` (plus the
+     `uart_system.sv` serial engine); see `rtl/periph/README.md`
    - `rtl/interconnect/` — OBI crossbar (`obi_xbar`), address decoder and arbiter;
      see `docs/INTERCONNECT.md`
    - `rtl/top/` — SoC top-level integration (`hipv_soc.sv`); see `docs/SOC.md`

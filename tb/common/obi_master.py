@@ -51,3 +51,40 @@ async def obi_read(dut, addr, timeout=20):
         if dut.ObiRvalid.value:
             return int(dut.ObiRdata.value)
     raise AssertionError(f"no response for read {hex(addr)}")
+
+
+async def obi_check_protocol(dut, addr, n=3):
+    """OBI rules for an always-ready, one-cycle-response slave.
+
+    - No request: no response, whatever Gnt does.
+    - n back-to-back requests (Req held high, one per cycle): exactly
+      one Rvalid per accepted request, each one cycle after its grant.
+    Leaves the bus idle.
+    """
+    dut.ObiReq.value = 0
+    dut.ObiWe.value = 0
+    dut.ObiBe.value = 0xF
+    dut.ObiAddr.value = addr
+    for _ in range(3):
+        await FallingEdge(dut.clk)
+        assert not dut.ObiRvalid.value, "Rvalid without a request"
+
+    accepted = 0
+    responses = 0
+    dut.ObiReq.value = 1
+    for _ in range(n):
+        await FallingEdge(dut.clk)
+        await Timer(1, unit="ns")
+        if dut.ObiGnt.value:
+            accepted += 1
+        if dut.ObiRvalid.value:
+            responses += 1
+    dut.ObiReq.value = 0
+    for _ in range(3):
+        await FallingEdge(dut.clk)
+        await Timer(1, unit="ns")
+        if dut.ObiRvalid.value:
+            responses += 1
+    assert accepted == n, f"{accepted} of {n} back-to-back requests granted"
+    assert responses == accepted, \
+        f"{responses} responses for {accepted} accepted requests"

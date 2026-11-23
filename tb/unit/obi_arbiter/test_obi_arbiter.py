@@ -1,28 +1,12 @@
 # cocotb testbench for obi_arbiter.
 #
-# Built with NUM_MASTERS=4 so the rotation is visible. Run both
-# policies:  make            (fixed priority)
-#            make ARB_POLICY=1   (round robin)
-
-import os
+# Built with NUM_MASTERS=4. The arbiter is a combinational fixed-priority
+# encoder: the lowest requesting index wins.
 
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge, FallingEdge, Timer
+from cocotb.triggers import Timer
 
-POLICY = int(os.environ.get("ARB_POLICY", "0"))
 N = 4
-
-
-async def start(dut):
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
-    dut.Req.value = 0
-    dut.Update.value = 0
-    dut.reset.value = 1
-    for _ in range(2):
-        await RisingEdge(dut.clk)
-    dut.reset.value = 0
-    await FallingEdge(dut.clk)
 
 
 def granted(dut):
@@ -38,27 +22,15 @@ async def request(dut, mask):
     return granted(dut)
 
 
-async def serve(dut, mask):
-    """Request, take the grant, and advance the arbiter one transfer."""
-    who = await request(dut, mask)
-    dut.Update.value = 1
-    await RisingEdge(dut.clk)
-    dut.Update.value = 0
-    await FallingEdge(dut.clk)
-    return who
-
-
 @cocotb.test()
 async def test_idle(dut):
     """No requests, no grant."""
-    await start(dut)
     assert await request(dut, 0b0000) is None
 
 
 @cocotb.test()
 async def test_single_requester(dut):
-    """A lone requester is always granted, whatever the policy."""
-    await start(dut)
+    """A lone requester is always granted."""
     for i in range(N):
         assert await request(dut, 1 << i) == i, f"master {i} not granted"
 
@@ -66,7 +38,6 @@ async def test_single_requester(dut):
 @cocotb.test()
 async def test_onehot_always(dut):
     """Every request combination produces a one-hot (or zero) grant."""
-    await start(dut)
     for mask in range(1 << N):
         who = await request(dut, mask)
         if mask == 0:
@@ -77,35 +48,9 @@ async def test_onehot_always(dut):
 
 
 @cocotb.test()
-async def test_policy(dut):
-    """Fixed priority always picks master 0; round robin rotates."""
-    await start(dut)
-    seen = []
-    for _ in range(8):
-        seen.append(await serve(dut, 0b1111))   # everyone always asking
-
-    if POLICY == 0:
-        assert seen == [0] * 8, f"fixed priority should starve: {seen}"
-    else:
-        assert seen == [0, 1, 2, 3, 0, 1, 2, 3], f"rotation wrong: {seen}"
-
-
-@cocotb.test()
-async def test_round_robin_skips_idle(dut):
-    """Round robin skips masters that are not requesting."""
-    await start(dut)
-    if POLICY != 1:
-        return                      # nothing to check for fixed priority
-    seen = [await serve(dut, 0b1010) for _ in range(4)]
-    assert seen == [1, 3, 1, 3], f"expected alternation of 1 and 3: {seen}"
-
-
-@cocotb.test()
-async def test_pointer_holds_without_update(dut):
-    """Without Update the arbiter keeps offering the same master."""
-    await start(dut)
-    first = await request(dut, 0b1111)
-    for _ in range(3):
-        await RisingEdge(dut.clk)
-        await FallingEdge(dut.clk)
-        assert granted(dut) == first, "grant moved without a transfer"
+async def test_lowest_wins(dut):
+    """Every non-zero request mask grants exactly its lowest set bit."""
+    for mask in range(1, 1 << N):
+        lowest = (mask & -mask).bit_length() - 1
+        assert await request(dut, mask) == lowest, \
+            f"mask={mask:04b} should grant master {lowest}"

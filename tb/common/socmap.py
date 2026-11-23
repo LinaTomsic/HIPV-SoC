@@ -26,8 +26,6 @@ REGIONS = {
     "GPIO": (0x2000_2000, 0x0000_1000),
 }
 
-ARB_FIXED = 0
-ARB_ROUND_ROBIN = 1
 
 
 def base(name):

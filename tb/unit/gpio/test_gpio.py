@@ -1,10 +1,10 @@
-# cocotb testbench for the gpio wrapper around the obi_gpio core.
+# cocotb testbench for the gpio peripheral.
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, FallingEdge
 
-from obi_master import obi_read, obi_write
+from obi_master import obi_check_protocol, obi_read, obi_write
 
 GPO, GPI = 0x0, 0x4
 
@@ -59,8 +59,15 @@ async def test_byte_enable(dut):
 
 @cocotb.test()
 async def test_back_to_back(dut):
-    """Repeated transactions keep the 2-phase FSM in step."""
+    """Repeated transactions each get their own response."""
     await start(dut)
     for v in (0x01, 0x02, 0x40, 0x80):
         await obi_write(dut, GPO, v)
         assert await obi_read(dut, GPO) == v
+
+
+@cocotb.test()
+async def test_obi_protocol(dut):
+    """Back-to-back requests get one response each; no request, no response."""
+    await start(dut)
+    await obi_check_protocol(dut, 0x0)

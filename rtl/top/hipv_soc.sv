@@ -26,7 +26,6 @@ module hipv_soc
   import hipv_soc_pkg::*;
   #(parameter RAM_ADDR_WIDTH = 14,       // words: 2^14 = 64 KiB
     parameter INIT_FILE      = "",       // $readmemh image, synthesis-time
-    parameter ARB_POLICY     = ARB_FIXED,
     parameter GPIO_WIDTH     = 8)
   (input  logic                   clk, reset,
    // UART pins
@@ -89,8 +88,7 @@ module hipv_soc
   // ---------------------------------------------------------------
   // interconnect
   // ---------------------------------------------------------------
-  obi_xbar #(.NUM_MASTERS(NUM_MASTERS), .NUM_SLAVES(NUM_SLAVES),
-             .ARB_POLICY(ARB_POLICY)) xbar(
+  obi_xbar #(.NUM_MASTERS(NUM_MASTERS), .NUM_SLAVES(NUM_SLAVES)) xbar(
     .clk(clk), .reset(reset),
     .MReq(MReq), .MGnt(MGnt), .MAddr(MAddr), .MWe(MWe), .MBe(MBe),
     .MWdata(MWdata), .MRvalid(MRvalid), .MRdata(MRdata),

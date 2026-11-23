@@ -36,8 +36,7 @@
 // Parameter defaults come from hipv_soc_pkg, so adding a slave to the
 // package resizes the crossbar (and every testbench) automatically.
 module obi_xbar #(parameter NUM_MASTERS = hipv_soc_pkg::NUM_MASTERS,
-                  parameter NUM_SLAVES  = hipv_soc_pkg::NUM_SLAVES,
-                  parameter ARB_POLICY  = 0) (
+                  parameter NUM_SLAVES  = hipv_soc_pkg::NUM_SLAVES) (
   input  logic                        clk, reset,
   // master ports (flattened)
   input  logic [NUM_MASTERS-1:0]      MReq,
@@ -92,9 +91,8 @@ module obi_xbar #(parameter NUM_MASTERS = hipv_soc_pkg::NUM_MASTERS,
           SlaveReqM[s][i] = MReq[i] & SlaveSel[i][s] & ~DecErr[i];
       end
 
-      obi_arbiter #(.NUM_MASTERS(NUM_MASTERS), .ARB_POLICY(ARB_POLICY))
-        arb(.clk(clk), .reset(reset), .Req(SlaveReqM[s]),
-            .Update(SReq[s] & SGnt[s]), .Grant(GrantM[s]));
+      obi_arbiter #(.NUM_MASTERS(NUM_MASTERS))
+        arb(.Req(SlaveReqM[s]), .Grant(GrantM[s]));
 
       // a busy slave owes a response and must not be given a new access
       assign SReq[s] = |SlaveReqM[s] & ~SlaveBusy[s];

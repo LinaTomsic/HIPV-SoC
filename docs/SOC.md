@@ -43,7 +43,6 @@ so a single image holds code and data (see `MEMORY.md`).
 |-----------|---------|---------|
 | `RAM_ADDR_WIDTH` | 14 | RAM depth in words (2^14 = 64 KiB) |
 | `INIT_FILE` | `""` | `$readmemh` program image, applied at elaboration |
-| `ARB_POLICY` | `ARB_FIXED` | Crossbar arbitration: fixed priority or round robin |
 | `GPIO_WIDTH` | 8 | GPIO pin count |
 
 ## Address map
@@ -58,8 +57,7 @@ the first instruction.
 
 ## Reset
 
-Everything is synchronously reset, including the peripherals (see
-`rtl/stdlib/README.md`). Reset must therefore be held with the clock running — the SoC
+Everything is synchronously reset, including the peripherals . Reset must therefore be held with the clock running — the SoC
 has no gated clocks, so this is always satisfied. `test_reset_is_synchronous` checks
 that a mid-run reset clears the GPIO outputs and the program restarts from address 0.
 

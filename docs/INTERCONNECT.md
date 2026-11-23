@@ -51,14 +51,11 @@ slave, the crossbar collects the masters selecting it and an `obi_arbiter` picks
 the winner's `Addr`/`We`/`Be`/`Wdata` are muxed onto that slave port and the grant is
 routed back to that master.
 
-`ARB_POLICY` selects the arbitration policy, so the two can be compared in a lab:
+Arbitration is fixed priority: the lowest master index wins. `MASTER_D = 0`, so data
+beats fetch. The arbiter is a combinational priority encoder with no state. Under
+permanent contention the higher index starves.
 
-| Policy | Behaviour |
-|--------|-----------|
-| `ARB_FIXED` (0) | Lowest master index wins. `MASTER_D = 0`, so data beats fetch — combinational, no state. Under permanent contention the higher index starves (the arbiter test asserts exactly that). |
-| `ARB_ROUND_ROBIN` (1) | Rotating priority; the pointer advances only when a grant is actually taken (`Update`). Fair, one pointer register per slave. |
-
-Starvation is not a practical problem with fixed priority here because the LSU issues at
+Starvation is not a practical problem here because the LSU issues at
 most one transaction per instruction, so fetch always gets gaps to use.
 
 ## Response phase — the interesting part
@@ -99,7 +96,7 @@ Indices: `m` = master, `s` = slave.
 | `SlaveSel[m]` | comb | master | One-hot output of master `m`'s address decoder: which slave its current `MAddr` falls into. All zero when the address is unmapped. |
 | `DecErr[m]` | comb | master | Master `m`'s address matches no region (`= ~\|SlaveSel[m]`). Routes the access to the error responder instead of a slave. |
 | `SlaveReqM[s]` | comb | slave | The request picture as slave `s` sees it: bit `m` set when master `m` is requesting (`MReq[m]`), targets this slave (`SlaveSel[m][s]`), and is not a decode error. This is the arbiter's input. |
-| `GrantM[s]` | comb* | slave | One-hot arbiter decision for slave `s`: which master owns this slave's port this cycle. Selects whose `Addr/We/Be/Wdata` are muxed onto the slave port. (*Combinational for `ARB_FIXED`; depends on the pointer register for round robin.) |
+| `GrantM[s]` | comb | slave | One-hot arbiter decision for slave `s`: which master owns this slave's port this cycle. Selects whose `Addr/We/Be/Wdata` are muxed onto the slave port. (Combinational: a priority encoder over `SlaveReqM[s]`.) |
 | `SlaveBusy[s]` | reg | slave | Slave `s` owes a response: set on `SReq[s] & SGnt[s]`, cleared on `SRvalid[s]`. While set, `SReq[s]` is suppressed, so a slave never receives a second access before answering the first. |
 | `NormalGnt[m]` | comb | master | Master `m` was granted a *real* slave this cycle: its winning arbiter's request actually went out (`SReq`) and the slave accepted (`SGnt`). This is the moment a transaction becomes outstanding. |
 
@@ -124,7 +121,7 @@ error grant; only the returned data (and, later, an `err` flag) differ.
 
 ![Contention waveform](figures/xbar_contention_wave.svg)
 
-Captured from simulation (`ARB_FIXED`, 1-cycle slaves; values are bitmasks, bit 0 =
+Captured from simulation (1-cycle slaves; values are bitmasks, bit 0 =
 `MASTER_D`, DMEM = slave 1 so bit 1 on slave vectors):
 
 | cycle | MReq | MGnt | SReq | SGnt | SRvalid | MRvalid | SlaveBusy | NormalGnt | PendValid | PendSlave | what is happening |
@@ -183,10 +180,8 @@ close to the ideal 2× and the reason for choosing a crossbar over a shared bus.
 - `tb/unit/obi_decoder` — region bases, first/last address of each region, one-past-the-end,
   one-hot guarantee (no overlapping regions), and unmapped holes.
 - `tb/unit/obi_arbiter` — built with `NUM_MASTERS=4`; one-hot grants for all 16 request
-  combinations, single requester, fixed-priority starvation, round-robin rotation and
-  skipping of idle masters, pointer stability without `Update`. Run both policies:
-  `make` and `make ARB_POLICY=1`.
+  combinations, single requester, and that the lowest requesting master always wins.
 - `tb/unit/obi_xbar` — routing from both masters to all five slaves, write routing and
-  isolation, concurrency timing, contention with policy-dependent ordering, the
+  isolation, concurrency timing, contention (data master served first), the
   busy-slave check (asserts no second request is issued to a busy slave), decode errors
   alone and concurrent with a normal access, and back-to-back streams. Both policies pass.

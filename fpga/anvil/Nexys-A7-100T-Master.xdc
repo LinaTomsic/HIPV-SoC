@@ -4,11 +4,14 @@
 # (xdc/Nexys-A7-100T-Master.xdc); only the pins this design uses are
 # enabled here.
 
-## Clock: 50.00 MHz (20.00 ns) SoC clock. Software must be built with the
-## same frequency (CPU_HZ=50000000, the default in sw/rules.mk).
+## Clock: the 100 MHz board oscillator on pin E3. top.sv's clkgen (MMCM)
+## turns it into the 50 MHz SoC clock, and the tools derive that clock from
+## this constraint. With NO_CLKGEN (scripts/anvil_flow.py --no-clkgen) the
+## SoC runs from this pin directly, so timing is checked at 100 MHz.
+## Software CPU_HZ must match the SoC clock, see docs/FPGA.md.
 set_property PACKAGE_PIN E3  [get_ports {clk}]
 set_property IOSTANDARD LVCMOS33 [get_ports {clk}]
-create_clock -period 20.00 -name sys_clk [get_ports {clk}]
+create_clock -period 10.00 -name sys_clk [get_ports {clk}]
 
 ## Reset: CPU_RESETN push button (active low)
 set_property PACKAGE_PIN C12 [get_ports {cpu_resetn}]
