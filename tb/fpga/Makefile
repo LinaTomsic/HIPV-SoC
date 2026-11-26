@@ -45,7 +45,7 @@ VERILOG_SOURCES = $(TOPLEVEL_DIR)/config/periph.vlt \
                   $(TOPLEVEL_DIR)/fpga/anvil/top.sv
 
 # Small RAM keeps elaboration fast; the FPGA build uses the full 64 KiB.
-# NO_CLKGEN: Verilator has no MMCM model, so the SoC runs from the board clock.
+# NO_CLKGEN: Verilator has no PLL model, so the SoC runs from the board clock.
 COMPILE_ARGS += -DNO_CLKGEN -GRAM_ADDR_WIDTH=10 -GINIT_FILE=\"$(INIT_FILE)\"
 
 include $(TOPLEVEL_DIR)/tb/common/Makefile.include

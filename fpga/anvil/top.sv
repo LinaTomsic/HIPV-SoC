@@ -4,7 +4,7 @@
 // Purpose: FPGA wrapper for the HIPV SoC on the Digilent Nexys A7-100T,
 //          built with Anvil (F4PGA). Board plumbing only — no design
 //          logic lives here:
-//            - the clock block (clkgen, an MMCM) turns the 100 MHz board
+//            - the clock block (clkgen, a PLL) turns the 100 MHz board
 //              clock into the 50 MHz SoC clock. Define NO_CLKGEN to
 //              leave it out and clock the SoC from the board clock
 //              directly (100 MHz), see docs/FPGA.md
@@ -40,7 +40,7 @@ module top #(parameter RAM_ADDR_WIDTH = 14,          // 2^14 words = 64 KiB
   // clock and reports Locked when it is stable.
   // NO_CLKGEN: no clock block, the SoC runs from the board clock
   // (100 MHz) and Locked is tied high. Use it to look at timing without
-  // the MMCM, and for simulation (Verilator has no MMCM model).
+  // the PLL, and for simulation (Verilator has no PLL model).
   // Software must be built with the matching CPU_HZ, see docs/FPGA.md.
   // ---------------------------------------------------------------
   logic SocClk, Locked;

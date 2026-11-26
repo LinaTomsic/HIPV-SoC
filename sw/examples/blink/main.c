@@ -8,10 +8,15 @@
 
 #define STEPS 8
 
-/* Short delay so the simulation finishes quickly. Scale up for hardware:
- * DELAY_CYCLES = CPU_HZ / 4 gives a quarter-second step. */
+/* The defaults are for the board: one-second steps (CPU_HZ / 4 gives a
+ * quarter-second step), repeating forever. `make run` overrides both, so
+ * that the simulation finishes quickly -- see the Makefile. */
 #ifndef DELAY_CYCLES
-#define DELAY_CYCLES CPU_HZ  
+#define DELAY_CYCLES CPU_HZ
+#endif
+
+#ifndef LOOP_FOREVER
+#define LOOP_FOREVER 1
 #endif
 
 int main(void)
@@ -19,8 +24,7 @@ int main(void)
     uart_init(BAUD);
     timer_start();
 
-    while (1) {
-     
+    do {
         uart_puts("blink\n");
 
         for (int step = 0; step < STEPS; step++) {
@@ -33,7 +37,8 @@ int main(void)
 
             delay_cycles(DELAY_CYCLES);
         }
-    }
+    } while (LOOP_FOREVER);
+
     gpio_write(0);
     uart_puts("done\n");
     return 0;

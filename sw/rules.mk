@@ -31,7 +31,7 @@ RAM_WORDS ?= 16384
 # Core clock and UART baud rate. Both are compiled into the program, and
 # the simulation needs the resulting divider to decode the serial stream.
 # CPU_HZ must be the frequency actually reaching the SoC's clock: the
-# default FPGA build runs the SoC at 50 MHz, from the clock block (an MMCM
+# default FPGA build runs the SoC at 50 MHz, from the clock block (a PLL
 # in fpga/anvil/clkgen.sv). A build without the clock block
 # (anvil_flow.py --no-clkgen) runs it at the 100 MHz board clock, and then
 # needs CPU_HZ=100000000 (see docs/FPGA.md). Getting this wrong doesn't

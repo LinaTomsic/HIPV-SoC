@@ -78,7 +78,7 @@ into the bitstream, exactly as `docs/MEMORY.md` intends.
 
 | Concern | What it does |
 |---------|--------------|
-| Clock | `clkgen` (an MMCM) turns the 100 MHz board clock into the **50 MHz** SoC clock. `NO_CLKGEN` leaves it out and clocks the SoC at 100 MHz. See "Clock frequency" below. |
+| Clock | `clkgen` (a PLL) turns the 100 MHz board clock into the **50 MHz** SoC clock. `NO_CLKGEN` leaves it out and clocks the SoC at 100 MHz. See "Clock frequency" below. |
 | Reset | `CPU_RESETN` is active-low; two flops synchronise it into the SoC clock domain and it is inverted to the SoC's active-high `reset`. Reset is also held while the clock block is not `Locked`. |
 | Power-on | A 4-bit counter holds reset for 15 SoC clocks after configuration, so the SoC starts cleanly even if the button is never pressed. |
 | GPIO | 8 slide switches → `GpioIn`, 8 LEDs ← `GpioOut`. |
@@ -94,11 +94,12 @@ master XDC shipped with Anvil.
 ### Clock frequency
 
 The Nexys A7's oscillator (`CLK100MHZ`, pin E3) runs at 100 MHz, and the XDC constrains
-that pin at 10 ns. `fpga/anvil/clkgen.sv` instantiates an `MMCME2_ADV`
-(VCO = 100 MHz x 10 = 1000 MHz, output = 1000 / 20 = **50 MHz**) and a `BUFG`. It uses
-`MMCME2_ADV` directly because the `MMCME2_BASE` wrapper does not pack in the Anvil flow. `top.sv`
+that pin at 10 ns. `fpga/anvil/clkgen.sv` instantiates a `PLLE2_ADV`
+(VCO = 100 MHz x 10 = 1000 MHz, output = 1000 / 20 = **50 MHz**) and a `BUFG`. It uses a
+PLL rather than an MMCM because the F4PGA xc7a100t architecture has no MMCM model, so an
+MMCM fails at packing for the 100T. `top.sv`
 clocks the SoC and the reset logic from that 50 MHz output, and holds reset until the
-MMCM reports `Locked`.
+PLL reports `Locked`.
 
 | Build | SoC clock | `CPU_HZ` for software |
 |-------|-----------|-----------------------|
@@ -112,7 +113,7 @@ configured baud, `CPU_HZ` has drifted from the real clock (see `KnownBugs.md`,
 
 ### Building without the clock block
 
-To analyse timing with the SoC on the raw 100 MHz board clock, build without the MMCM:
+To analyse timing with the SoC on the raw 100 MHz board clock, build without the PLL:
 
 ```sh
 make APP=hello CLKGEN=0 fpga          # software with CPU_HZ=100000000, then the flow with --no-clkgen
@@ -138,7 +139,7 @@ SoC clock from the same 10 ns input constraint.
 
 To run `NO_CLKGEN` outside the Anvil script, for example in a simulator or Verilator
 lint, pass `-DNO_CLKGEN` to the tool and do not compile `clkgen.sv`. The Verilator
-testbench in `tb/fpga` does this, because Verilator has no MMCM model, so the MMCM path
+testbench in `tb/fpga` does this, because Verilator has no PLL model, so the PLL path
 is only exercised on hardware.
 
 ## Build flow
@@ -158,7 +159,7 @@ python3 scripts/anvil_flow.py prepare        # stop after flattening, inspect it
 python3 scripts/anvil_flow.py clean          # remove the scratch directory
 python3 scripts/anvil_flow.py build --firmware sw/examples/blink/build/blink.hex
 python3 scripts/anvil_flow.py build --work /tmp/hipv --keep --sv2v /path/to/sv2v
-python3 scripts/anvil_flow.py build --no-clkgen   # no MMCM, SoC at 100 MHz
+python3 scripts/anvil_flow.py build --no-clkgen   # no PLL, SoC at 100 MHz
 ```
 
 What a run does, in order:

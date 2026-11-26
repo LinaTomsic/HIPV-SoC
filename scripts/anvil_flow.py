@@ -38,7 +38,7 @@ Usage:
     scripts/anvil_flow.py build --firmware sw/examples/hello/build/hello.hex
     scripts/anvil_flow.py build --board nexys-50t   # target the 50T instead
     scripts/anvil_flow.py build --keep       # do not wipe first (debugging)
-    scripts/anvil_flow.py build --no-clkgen  # no MMCM: SoC clocked at 100 MHz
+    scripts/anvil_flow.py build --no-clkgen  # no PLL: SoC clocked at 100 MHz
 
 --board picks the target device (default: nexys-100t, matching
 fpga/anvil/config.json). The part/target/ofl_board fields that go with it
@@ -113,7 +113,7 @@ RTL = [
     "fpga/anvil/top.sv",
 ]
 
-# MMCM clock block, left out of the build with --no-clkgen
+# PLL clock block, left out of the build with --no-clkgen
 CLKGEN = "fpga/anvil/clkgen.sv"
 
 DEFAULT_FIRMWARE = "sw/examples/hello/build/hello.hex"
@@ -293,7 +293,7 @@ def main():
     ap.add_argument("--keep", action="store_true",
                     help="do not wipe the scratch dir first (debugging)")
     ap.add_argument("--no-clkgen", action="store_true",
-                    help="leave out the MMCM clock block (defines NO_CLKGEN): "
+                    help="leave out the PLL clock block (defines NO_CLKGEN): "
                          "the SoC runs from the 100 MHz board clock, for "
                          "timing analysis without the clock block")
     ap.add_argument("--rebuild", action="store_true",

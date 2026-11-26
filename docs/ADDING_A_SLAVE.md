@@ -37,8 +37,8 @@ Add an index, bump `NUM_SLAVES`, and define the region:
 Rules the decoder depends on:
 
 - **Power-of-two size, naturally aligned** (`BASE % SIZE == 0`). The decoder matches
-  `(Addr & ~(SIZE-1)) == BASE` — one comparator — and this only works for aligned
-  power-of-two regions.
+  the top address bits (`Addr[31:12] == BASE[31:12]` for a 4 KiB region) — one comparator —
+  and this only works for aligned power-of-two regions.
 - **No overlap** with any existing region. The decoder test's one-hot check
   (`test_onehot`) will catch an overlap, but check the table in
   `docs/INTERCONNECT.md` first anyway.
@@ -49,8 +49,13 @@ Rules the decoder depends on:
 Add one line to the match block:
 
 ```systemverilog
-    SlaveSel[SLAVE_PWM]   = in_region(Addr, PWM_BASE, PWM_SIZE);
+    SlaveSel[SLAVE_PWM]   = (Addr[31:PERIPH_LSB] == PWM_BASE[31:PERIPH_LSB]);
 ```
+
+`PERIPH_LSB` (12) is the number of offset bits of a 4 KiB region, so the line compares
+`Addr[31:12]`. A region of another size needs its own constant: 64 KiB is `MEM_LSB`
+(16). The decoder checks at elaboration that every `*_SIZE` in the package matches the
+width it compares.
 
 That is all: the `SlaveSel` port width is `[NUM_SLAVES-1:0]` from the package, and the
 crossbar's parameter defaults also come from the package
@@ -212,5 +217,5 @@ map to the slave's own doc or banner comment. Software-visible registers belong 
 | Reads return the wrong register | Read mux uses live `ObiAddr` instead of the captured offset |
 | `test_onehot` fails after the edit | New region overlaps an existing one (check size/alignment) |
 | `test_unmapped` fails | The new region absorbed an address that the test listed as a hole — update the hole list |
-| Decoder compiles but slave unreachable | `NUM_SLAVES` bumped but the `SlaveSel[SLAVE_X] = in_region(...)` line was not added, so the new index decodes as unmapped |
+| Decoder compiles but slave unreachable | `NUM_SLAVES` bumped but the `SlaveSel[SLAVE_X] = (Addr[31:...] == X_BASE[31:...])` line was not added, so the new index decodes as unmapped |
 | Slave works alone, fails behind the xbar | Slave assumed back-to-back accesses; it must produce one response per grant, in order |

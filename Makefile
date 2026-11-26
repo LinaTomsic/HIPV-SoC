@@ -10,13 +10,13 @@
 #   make program-nexys100t             # sw -> fpga -> program for the Nexys A7-100T
 #   make program-nexys50t              # sw -> fpga -> program for the Nexys A7-50T
 #   make program-host                  # flash with a host openFPGALoader, bypassing Anvil
-#   make APP=hello CLKGEN=0 all        # no MMCM clock block: SoC runs at the 100 MHz board clock
+#   make APP=hello CLKGEN=0 all        # no PLL clock block: SoC runs at the 100 MHz board clock
 #
 # BOARD selects the target device: nexys-100t (default) or nexys-50t. It
 # is forwarded to anvil_flow.py --board, which looks up the matching
 # part/constraints in Anvil's boards.json.
 #
-# CLKGEN selects the SoC clock: 1 (default) uses the MMCM clock block, so the
+# CLKGEN selects the SoC clock: 1 (default) uses the PLL clock block, so the
 # SoC runs at 50 MHz; 0 leaves it out (anvil_flow.py --no-clkgen), so the SoC
 # runs at the 100 MHz board clock, for timing analysis. The software is
 # built with the matching CPU_HZ (50000000 or 100000000); set CPU_HZ to

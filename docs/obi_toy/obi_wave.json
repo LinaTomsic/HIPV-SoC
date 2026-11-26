@@ -1,0 +1,200 @@
+{
+  "extensionVersion": "1.5.2",
+  "fileName": "/Users/ratko.pilipovic/Library/CloudStorage/OneDrive-UniverzavLjubljani/Predmeti/DN/2024_25/vaje-sv/PXX-OBI/TB/tb_obi_uart.vcd",
+  "markerTime": 805,
+  "altMarkerTime": null,
+  "displayTimeUnit": "ps",
+  "selectedSignal": {
+    "name": "tb_obi_uart.dut.obi_err_o",
+    "msb": -1,
+    "lsb": -1
+  },
+  "zoomRatio": 0.17764224646226415,
+  "scrollLeft": 938,
+  "displayedSignals": [
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 14,
+      "name": "tb_obi_uart.dut.obi_clk_i",
+      "numberFormat": "binary",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_clk_i",
+      "renderType": "binary",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "signal-group",
+      "groupName": "Address channel",
+      "collapseState": 2,
+      "children": []
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 16,
+      "name": "tb_obi_uart.dut.obi_req_i",
+      "numberFormat": "binary",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_req_i",
+      "renderType": "binary",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 32,
+      "name": "tb_obi_uart.dut.obi_gnt_o",
+      "numberFormat": "binary",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_gnt_o",
+      "renderType": "binary",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 19,
+      "name": "tb_obi_uart.dut.obi_we_i",
+      "numberFormat": "binary",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_we_i",
+      "renderType": "binary",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 18,
+      "name": "tb_obi_uart.dut.obi_w_data_i",
+      "numberFormat": "hexadecimal",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_w_data_i",
+      "renderType": "multiBit",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 13,
+      "name": "tb_obi_uart.dut.obi_be_i",
+      "numberFormat": "hexadecimal",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_be_i",
+      "renderType": "multiBit",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "signal-group",
+      "groupName": "Response channel",
+      "collapseState": 2,
+      "children": []
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 33,
+      "name": "tb_obi_uart.dut.obi_r_valid_o",
+      "numberFormat": "binary",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_r_valid_o",
+      "renderType": "binary",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 15,
+      "name": "tb_obi_uart.dut.obi_r_data_o",
+      "numberFormat": "hexadecimal",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_r_data_o",
+      "renderType": "multiBit",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "netlist-variable",
+      "netlistId": 31,
+      "name": "tb_obi_uart.dut.obi_err_o",
+      "numberFormat": "binary",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "obi_err_o",
+      "renderType": "binary",
+      "valueLinkCommand": ""
+    },
+    {
+      "dataType": "signal-group",
+      "groupName": "MISC",
+      "collapseState": 2,
+      "children": [
+        {
+          "dataType": "netlist-variable",
+          "name": "obi_master_toy_tb.dut.in_flight",
+          "numberFormat": "enum",
+          "colorIndex": 0,
+          "rowHeight": 1,
+          "verticalScale": 1,
+          "nameType": "fullPath",
+          "customName": "in_flight",
+          "renderType": "multiBit",
+          "valueLinkCommand": ""
+        },
+        {
+          "dataType": "netlist-variable",
+          "name": "obi_master_toy_tb.dut.req_ptr",
+          "numberFormat": "enum",
+          "colorIndex": 0,
+          "rowHeight": 1,
+          "verticalScale": 1,
+          "nameType": "fullPath",
+          "customName": "req_ptr",
+          "renderType": "multiBit",
+          "valueLinkCommand": ""
+        },
+        {
+          "dataType": "netlist-variable",
+          "name": "obi_master_toy_tb.dut.rsp_ptr_next",
+          "numberFormat": "enum",
+          "colorIndex": 0,
+          "rowHeight": 1,
+          "verticalScale": 1,
+          "nameType": "fullPath",
+          "customName": "rsp_ptr_next",
+          "renderType": "multiBit",
+          "valueLinkCommand": ""
+        }
+      ]
+    },
+    {
+      "dataType": "netlist-variable",
+      "name": "obi_master_toy_tb.txn_count",
+      "numberFormat": "enum",
+      "colorIndex": 0,
+      "rowHeight": 1,
+      "verticalScale": 1,
+      "nameType": "fullPath",
+      "customName": "txn_count",
+      "renderType": "multiBit",
+      "valueLinkCommand": ""
+    }
+  ]
+}

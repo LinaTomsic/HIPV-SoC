@@ -7,7 +7,7 @@
 # config.json differ. Keep this file in sync with the 100T one if the
 # board wrapper's port list changes.
 
-## Clock: the 100 MHz board oscillator on pin E3. top.sv's clkgen (MMCM)
+## Clock: the 100 MHz board oscillator on pin E3. top.sv's clkgen (PLL)
 ## turns it into the 50 MHz SoC clock, and the tools derive that clock from
 ## this constraint. With NO_CLKGEN (scripts/anvil_flow.py --no-clkgen) the
 ## SoC runs from this pin directly, so timing is checked at 100 MHz.

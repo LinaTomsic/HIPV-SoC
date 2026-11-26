@@ -30,7 +30,9 @@ package hipv_soc_pkg;
 
   // address map: BASE is the first address, SIZE the region size in
   // bytes. Regions must be power-of-two sized and naturally aligned so
-  // the decoder can compare the upper address bits only.
+  // the decoder can compare the upper address bits only: Addr[31:16] for
+  // the 64 KiB memories and Addr[31:12] for the 4 KiB peripherals. If you
+  // change a size, change the matching width in obi_decoder.sv.
   localparam logic [31:0] IMEM_BASE  = 32'h0000_0000;
   localparam logic [31:0] IMEM_SIZE  = 32'h0001_0000;  // 64 KiB
   localparam logic [31:0] DMEM_BASE  = 32'h1000_0000;

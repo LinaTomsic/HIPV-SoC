@@ -39,8 +39,9 @@ Text version:
 | GPIO | `0x2000_2000` | 4 KiB | |
 
 Regions must be power-of-two sized and naturally aligned: the decoder compares only the
-address bits above the region size (`(Addr & ~(Size-1)) == Base`), which is one
-comparator per region instead of two.
+top address bits: `Addr[31:16]` for the 64 KiB memories and `Addr[31:12]` for the 4 KiB
+peripherals. The low bits are the offset inside the region. That is one comparator per
+region instead of two.
 
 Anything outside every region asserts `DecErr`.
 
