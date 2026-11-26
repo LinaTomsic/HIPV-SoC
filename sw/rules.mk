@@ -32,7 +32,7 @@ RAM_WORDS ?= 16384
 # the simulation needs the resulting divider to decode the serial stream.
 # CPU_HZ must be the frequency actually reaching the SoC's clock pin.
 # The Nexys A7's on-board oscillator (CLK100MHZ, pin E3) is 100 MHz;
-# top.sv divides it down to 25 MHz for the SoC (fabric FSM, see
+# top.sv divides it down to 25 MHz for the SoC (a PLL, see
 # top.sv), which is what CPU_HZ must match -- not the board's raw
 # oscillator rate, and not the XDC's synthesis-closure target (see
 # docs/FPGA.md). Getting this wrong doesn't fail the build — it just

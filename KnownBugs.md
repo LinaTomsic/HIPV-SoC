@@ -228,6 +228,16 @@ self-contained, trustworthy report for either would need an explicit
 `create_generated_clock` in the XDC targeting `SocClk`/`CLKOUT0` — untried;
 unknown whether this toolchain's XDC parser honors it.
 
+**Update, 26. 11. 2026 — `MMCME2_ADV` replaced with `PLLE2_ADV`.** The F4PGA
+xc7a100t architecture has no MMCM model, so packing failed for the Nexys A7-100T
+(`Failed to find matching architecture model for 'MMCME2_ADV_VPR'`); the model
+checked above was the xc7a50t one. `top.sv` now uses a PLL with the same 25 MHz
+output, and the PLL is no longer reset by `CPU_RESETN`. The timing report is no
+longer empty: the flow derives the 40 ns `SocClk` constraint, and a 100T build of
+the `hw1-student` skeleton reported 0 setup/hold violations (critical path
+19.367 ns). The toolchain limitation described above therefore does not apply to
+the PLL build. Not yet tested on hardware.
+
 ---
 
 <!-- Copy the block above for each new bug, replacing BUG-XXX with the next

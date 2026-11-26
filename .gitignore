@@ -16,3 +16,6 @@ build/
 
 # instructor-only material (homework reference solutions), never pushed
 solutions/
+
+*.zip
+06_lab/

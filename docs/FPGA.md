@@ -78,8 +78,8 @@ into the bitstream, exactly as `docs/MEMORY.md` intends.
 
 | Concern | What it does |
 |---------|--------------|
-| Clock | `top.sv` divides the board's 100 MHz oscillator down to the SoC's real 25 MHz operating clock with the CMT's `MMCME2_ADV` + a `BUFG`. The XDC constrains the port itself at its true **100.00 MHz** (10.00 ns). See "Clock frequency" below. |
-| Reset | `CPU_RESETN` is active-low; two flops synchronise it into the SoC clock domain and it is inverted to the SoC's active-high `reset`. |
+| Clock | `top.sv` divides the board's 100 MHz oscillator down to the SoC's real 25 MHz operating clock with the CMT's `PLLE2_ADV` + a `BUFG`. The XDC constrains the port itself at its true **100.00 MHz** (10.00 ns). See "Clock frequency" below. |
+| Reset | `CPU_RESETN` is active-low; two flops synchronise it into the SoC clock domain and it is inverted to the SoC's active-high `reset`. Reset is also held until the PLL locks. The button does not reset the PLL. |
 | Power-on | A 4-bit counter holds reset for 15 SoC clocks after configuration, so the SoC starts cleanly even if the button is never pressed. |
 | GPIO | 8 slide switches → `GpioIn`, 8 LEDs ← `GpioOut`. |
 | UART | `uart_tx` → D4 (Digilent's `UART_RXD_OUT`), `uart_rx` ← C4 (`UART_TXD_IN`). The naming is from the USB bridge's point of view, which is easy to get backwards. |
@@ -97,7 +97,7 @@ master XDC shipped with Anvil.
 > - **The physical oscillator on the `clk` pin is 100 MHz** (`CLK100MHZ`, pin E3).
 >   The XDC constrains the port at its true rate, `create_clock -period 10.00`.
 > - **The SoC's actual operating clock is 25 MHz (`SocClk`)**, produced inside
->   `top.sv` by the Artix-7's dedicated clock-management hardware: `MMCME2_ADV`
+>   `top.sv` by the Artix-7's dedicated clock-management hardware: `PLLE2_ADV`
 >   (VCO = 100 MHz × 10 = 1000 MHz, `CLKOUT0` = 1000 / 40 = 25 MHz) through a
 >   `BUFG` for low-skew distribution. `CPU_HZ` in `sw/rules.mk` and
 >   `sw/bsp/bsp.h` (default `25000000`) must match **this** clock, not the
@@ -106,27 +106,19 @@ master XDC shipped with Anvil.
 >
 > A real divider was chosen over just changing `CPU_HZ` to match the undivided 100
 > MHz (which is what this project did for a while — see `KnownBugs.md`, `BUG-CLOCK`)
-> because the design's logic does not reliably meet timing at 100 MHz; 25 MHz does,
-> with comfortable margin. A plain fabric FSM divider (no hard block) works too and
-> was confirmed on hardware first; `MMCME2_ADV` replaced it since it's the proper
-> use of dedicated silicon for this. (`MMCME2_BASE`, the simplified wrapper, does
-> *not* work in this flow — Yosys's Xilinx techmap doesn't lower it to the
-> `MMCME2_ADV` primitive this toolchain's VPR architecture actually models, so
-> packing fails outright. `MMCME2_ADV` must be instantiated directly.)
+> because the design's logic does not reliably meet timing at 100 MHz.
 >
-> One toolchain limitation worth knowing if you touch this: the XDC→SDC conversion
-> in this flow follows a declared clock through *combinational* wiring, but not
-> through a register or a clock-management primitive — so a constraint on the `clk`
-> port does not automatically extend to `SocClk`'s domain, divider or hard block.
-> `report_timing.setup.rpt` for a build with `MMCME2_ADV` in place is **completely
-> empty** (0 paths); with the fabric FSM it at least reports the divider's own
-> trivial register. Neither build's own report proves `SocClk`'s domain is safe.
-> The confidence that 25 MHz is safe instead comes from a separate, directly-wired
-> experiment (no divider at all, `clk` fed straight into the SoC, properly and
-> fully constrained at 40 ns/25 MHz) against this same `hipv_soc` RTL, which
-> reported 0 violations and +14 ns worst-case slack — plus confirmation on real
-> hardware with both the FSM and the `MMCME2_ADV` version. See `KnownBugs.md`
-> (`BUG-CLOCK`) for the full history and that measurement.
+> It is a PLL and not an MMCM because the F4PGA architecture for the xc7a100t has no
+> MMCM model: an `MMCME2_ADV` synthesizes, but packing fails for the Nexys A7-100T
+> with `Failed to find matching architecture model for 'MMCME2_ADV_VPR'`. The
+> xc7a50t architecture models both.
+>
+> With the PLL, the tools derive a 40 ns constraint for `SocClk` from the 10 ns
+> constraint on the `clk` port, and `report_timing.setup.rpt` lists the SoC's paths.
+> Check it after RTL changes.
+>
+> `NO_CLKGEN` leaves the PLL out and clocks the SoC from `clk`. Only simulation uses
+> it (`tb/fpga`), because Verilator has no PLL model.
 >
 > If UART output is readable only at exactly double the configured baud, `CPU_HZ`
 > has drifted from the real 25 MHz clock again (see `BUG-CLOCK`).

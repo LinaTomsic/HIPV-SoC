@@ -5,9 +5,10 @@
 //          built with Anvil (F4PGA). Board plumbing only — no core
 //          design logic lives here:
 //            - divides the board's 100 MHz oscillator down to the
-//              SoC's 25 MHz operating clock with the CMT's MMCME2_ADV
+//              SoC's 25 MHz operating clock with the CMT's PLLE2_ADV
 //              + a BUFG (see below; see also the clock constraint in
-//              the XDC and CPU_HZ in sw/rules.mk, which must match)
+//              the XDC and CPU_HZ in sw/rules.mk, which must match).
+//              Define NO_CLKGEN to leave the PLL out, for simulation
 //            - converts the active-low CPU_RESETN button to the SoC's
 //              synchronous active-high reset, through a synchroniser,
 //              plus a power-on reset so the SoC starts without the
@@ -35,39 +36,44 @@ module top #(parameter RAM_ADDR_WIDTH = 14,          // 2^14 words = 64 KiB
 
   // ---------------------------------------------------------------
   // clock: divide the 100 MHz board oscillator down to 25 MHz for the
-  // SoC using the Artix-7's CMT hard block, via MMCME2_ADV directly.
-  // MMCME2_BASE (the simplified wrapper) doesn't work in this flow --
-  // Yosys's Xilinx techmap doesn't lower it to the MMCME2_ADV
-  // primitive this toolchain's VPR architecture actually models, so
-  // packing fails with "no matching architecture model for
-  // MMCME2_BASE". MMCME2_ADV is that primitive, so it's used here
-  // directly; the dynamic-reconfiguration/phase-shift ports this
-  // design never uses (DADDR/DCLK/DEN/DI/DWE, PSCLK/PSEN/PSINCDEC) are
-  // tied off disabled, and CLKINSEL pins CLKIN1 as the only input.
+  // SoC using the Artix-7's CMT hard block, via PLLE2_ADV directly.
+  // A PLL, not an MMCM: the F4PGA architecture for the xc7a100t has no
+  // MMCME2_ADV_VPR model, so packing an MMCM fails for the Nexys
+  // A7-100T. PLLE2_ADV is modelled for both the 100T and the 50T. The
+  // unused dynamic reconfiguration ports are tied off, and CLKINSEL
+  // pins CLKIN1 as the only input.
   //
-  // VCO = 100 MHz * 10 / 1 = 1000 MHz; CLKOUT0 = 1000 / 40 = 25 MHz.
-  // Confirmed working on real hardware (Nexys A7-50T). A plain fabric
-  // FSM divider works too and was the first thing confirmed on
-  // hardware -- see KnownBugs.md, BUG-CLOCK, for that history and for
-  // why this toolchain can't automatically verify either version's
-  // timing (the XDC->SDC conversion doesn't follow a clock through a
-  // divider, hard block or fabric).
+  // The PLL is never reset: the SoC resets synchronously, so the clock
+  // must keep running while the button is held.
+  //
+  // VCO = 100 MHz * 10 / 1 = 1000 MHz (legal range 800..1600 MHz,
+  // speed grade -1); CLKOUT0 = 1000 / 40 = 25 MHz.
+  //
+  // NO_CLKGEN: no PLL, the SoC runs from clk and PllLocked is tied
+  // high. For simulation only (Verilator has no PLL model); on the
+  // board it would clock the SoC at 100 MHz, which does not meet timing.
   // ---------------------------------------------------------------
-  logic SocClkUnbuf, SocClk, ClkFb, MmcmLocked;
+  logic SocClk, PllLocked;
 
-  MMCME2_ADV #(.CLKIN1_PERIOD(10.0),      // 100 MHz input
-               .CLKFBOUT_MULT_F(10.0),    // VCO = 100 * 10 / 1 = 1000 MHz
-               .DIVCLK_DIVIDE(1),
-               .CLKOUT0_DIVIDE_F(40.0))   // 1000 / 40 = 25 MHz
-    mmcm(.CLKIN1(clk), .CLKIN2(1'b0), .CLKINSEL(1'b1),
-         .CLKFBIN(ClkFb), .CLKFBOUT(ClkFb),
-         .CLKOUT0(SocClkUnbuf),
-         .LOCKED(MmcmLocked),
-         .RST(~cpu_resetn), .PWRDWN(1'b0),
-         .DADDR(7'b0), .DCLK(1'b0), .DEN(1'b0), .DI(16'b0), .DWE(1'b0),
-         .PSCLK(1'b0), .PSEN(1'b0), .PSINCDEC(1'b0));
+`ifdef NO_CLKGEN
+  assign SocClk    = clk;
+  assign PllLocked = 1'b1;
+`else
+  logic SocClkUnbuf, ClkFb;
+
+  PLLE2_ADV #(.CLKIN1_PERIOD(10.0),       // 100 MHz input
+              .CLKFBOUT_MULT(10),         // VCO = 100 * 10 / 1 = 1000 MHz
+              .DIVCLK_DIVIDE(1),
+              .CLKOUT0_DIVIDE(40))        // 1000 / 40 = 25 MHz
+    pll(.CLKIN1(clk), .CLKIN2(1'b0), .CLKINSEL(1'b1),
+        .CLKFBIN(ClkFb), .CLKFBOUT(ClkFb),
+        .CLKOUT0(SocClkUnbuf),
+        .LOCKED(PllLocked),
+        .RST(1'b0), .PWRDWN(1'b0),
+        .DADDR(7'b0), .DCLK(1'b0), .DEN(1'b0), .DI(16'b0), .DWE(1'b0));
 
   BUFG bufg(.I(SocClkUnbuf), .O(SocClk));
+`endif
 
   // ---------------------------------------------------------------
   // reset: active-low button -> synchronous active-high reset
@@ -75,7 +81,7 @@ module top #(parameter RAM_ADDR_WIDTH = 14,          // 2^14 words = 64 KiB
   // Two flops synchronise the release edge into SocClk's domain --
   // the domain this reset actually drives. The SoC resets
   // synchronously, so the clock must be running while reset is
-  // asserted — guaranteed once the MMCM reports LOCKED.
+  // asserted, so the PLL is left running (see above).
   //
   // PorCount additionally holds reset for the first 15 SocClk cycles
   // after lock, so the SoC starts cleanly even if the button is never
@@ -93,12 +99,12 @@ module top #(parameter RAM_ADDR_WIDTH = 14,          // 2^14 words = 64 KiB
   end
 
   always_ff @(posedge SocClk) begin
-    ResetSyncQ <= ~cpu_resetn | ~MmcmLocked;   // button, or clock not ready
+    ResetSyncQ <= ~cpu_resetn | ~PllLocked;   // button, or clock not ready
     ResetSync  <= ResetSyncQ;
   end
 
   always_ff @(posedge SocClk)
-    if (~MmcmLocked) PorCount <= 4'd0;
+    if (~PllLocked) PorCount <= 4'd0;
     else if (PorCount != 4'hF) PorCount <= PorCount + 4'd1;
 
   assign PorReset = (PorCount != 4'hF);

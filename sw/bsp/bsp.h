@@ -13,7 +13,7 @@
 
 /* Core clock frequency in Hz, used to convert baud rates and delays.
  * The default is 25 MHz: top.sv divides the Nexys A7's 100 MHz on-board
- * oscillator down to the SoC's real operating clock with a fabric FSM
+ * oscillator down to the SoC's real operating clock with a PLL
  * (see "Clock frequency" in docs/FPGA.md). Override at build time with
  * -DCPU_HZ=... */
 #ifndef CPU_HZ
