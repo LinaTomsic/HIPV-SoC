@@ -29,7 +29,7 @@ module ieu (input  logic        clk, reset,
             input  logic [1:0]  ResultSrcD, ALUSrcAD,
             input  logic        ALUSrcBD,
             // HW1 Task 1/2: wider ALUControlD, and the multiply control signal
-            input  logic [3:0]  ALUControlD,
+            input  logic [4:0]  ALUControlD,
             // forwarding (from the hazard unit and later stages)
             input  logic [1:0]  ForwardAE, ForwardBE,
             input  logic [31:0] ForwardDataM, ResultW,
@@ -52,7 +52,7 @@ module ieu (input  logic        clk, reset,
   logic        BranchE, JumpE, JalrE, TakenE;
   logic [1:0]  ALUSrcAE;
   logic        ALUSrcBE;
-  logic [3:0]  ALUControlE;
+  logic [4:0]  ALUControlE;
   logic        EnDE, ValidEReg, HoldE;
   logic [31:0] RD1NextE, RD2NextE;
 
@@ -85,7 +85,7 @@ module ieu (input  logic        clk, reset,
   flopenr #(3)  funct3reg(.clk(clk), .reset(reset), .en(EnDE), .D(Funct3D), .Q(Funct3E));
   // HW1 Task 1/2: the control register carries ALUControl and the new
   // multiply control bit; adjust its width
-  flopenr #(14) ctrlreg(.clk(clk), .reset(reset), .en(EnDE),
+  flopenr #(15) ctrlreg(.clk(clk), .reset(reset), .en(EnDE),
                         .D({RegWriteD, MemWriteD, BranchD, JumpD, JalrD, ResultSrcD,
                             ALUSrcAD, ALUSrcBD, ALUControlD}),
                         .Q({RegWriteE, MemWriteE, BranchE, JumpE, JalrE, ResultSrcE,

@@ -36,7 +36,7 @@ module idu (input  logic        clk, reset,
             output logic [1:0]  ResultSrcD, ALUSrcAD,
             output logic        ALUSrcBD,
             // HW1 Task 1/2: wider ALUControlD, and the multiply control signal
-            output logic [3:0]  ALUControlD);
+            output logic [4:0]  ALUControlD);
 
   logic [31:0] InstrD;
   logic [2:0]  ImmSrcD;
@@ -66,10 +66,11 @@ module idu (input  logic        clk, reset,
 
   // control decoder
   // HW1 Task 1: pass the instruction bits the extended decoder needs
-  idudec dec(.OpD(InstrD[6:0]), .Funct3D(Funct3D), .Funct7b5D(InstrD[30]),
-             .RegWriteD(RegWriteD), .ImmSrcD(ImmSrcD), .ALUSrcAD(ALUSrcAD),
-             .ALUSrcBD(ALUSrcBD), .MemWriteD(MemWriteD), .ResultSrcD(ResultSrcD),
-             .BranchD(BranchD), .JumpD(JumpD), .JalrD(JalrD), .ALUControlD(ALUControlD));
+  idudec dec(.OpD(InstrD[6:0]), .Funct3D(Funct3D),
+               .Funct7D(InstrD[31:25]), .Rs2D(Rs2D),
+               .RegWriteD(RegWriteD), .ImmSrcD(ImmSrcD), .ALUSrcAD(ALUSrcAD),
+               .ALUSrcBD(ALUSrcBD), .MemWriteD(MemWriteD), .ResultSrcD(ResultSrcD),
+               .BranchD(BranchD), .JumpD(JumpD), .JalrD(JalrD), .ALUControlD(ALUControlD));
 
   // register file, written by the Writeback stage
   regfile rf(.clk(clk), .WE3(RegWriteW), .A1(Rs1D), .A2(Rs2D), .A3(RdW),
