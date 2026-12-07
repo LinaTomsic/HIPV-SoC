@@ -40,6 +40,7 @@ module hipv_core (input  logic        clk, reset,
   // HW1 Task 1/2: wider ALUControlD, and the multiply control signal
   // between idu and ieu
   logic [4:0]  ALUControlD;
+  logic        MulD;
   // E <-> M
   logic        ValidE, ReadyM;
   logic [31:0] ALUResultE, WriteDataE, PCPlus4E;
@@ -88,7 +89,7 @@ module hipv_core (input  logic        clk, reset,
           .Rs1D(Rs1D), .Rs2D(Rs2D), .RdD(RdD), .Funct3D(Funct3D),
           .RegWriteD(RegWriteD), .MemWriteD(MemWriteD), .BranchD(BranchD),
           .JumpD(JumpD), .JalrD(JalrD), .ResultSrcD(ResultSrcD),
-          .ALUSrcAD(ALUSrcAD), .ALUSrcBD(ALUSrcBD), .ALUControlD(ALUControlD));
+          .ALUSrcAD(ALUSrcAD), .ALUSrcBD(ALUSrcBD), .ALUControlD(ALUControlD), .MulD(MulD));
 
   // Execute
   ieu ieu(.clk(clk), .reset(reset),
@@ -97,7 +98,7 @@ module hipv_core (input  logic        clk, reset,
           .Rs1D(Rs1D), .Rs2D(Rs2D), .RdD(RdD), .Funct3D(Funct3D),
           .RegWriteD(RegWriteD), .MemWriteD(MemWriteD), .BranchD(BranchD),
           .JumpD(JumpD), .JalrD(JalrD), .ResultSrcD(ResultSrcD),
-          .ALUSrcAD(ALUSrcAD), .ALUSrcBD(ALUSrcBD), .ALUControlD(ALUControlD),
+          .ALUSrcAD(ALUSrcAD), .ALUSrcBD(ALUSrcBD), .ALUControlD(ALUControlD), .MulD(MulD),
           .ForwardAE(ForwardAE), .ForwardBE(ForwardBE),
           .ForwardDataM(ForwardDataM), .ResultW(ResultW),
           .PCSrcE(PCSrcE), .PCTargetE(PCTargetE),

@@ -30,6 +30,7 @@ module ieu (input  logic        clk, reset,
             input  logic        ALUSrcBD,
             // HW1 Task 1/2: wider ALUControlD, and the multiply control signal
             input  logic [4:0]  ALUControlD,
+            input  logic        MulD,
             // forwarding (from the hazard unit and later stages)
             input  logic [1:0]  ForwardAE, ForwardBE,
             input  logic [31:0] ForwardDataM, ResultW,
@@ -55,13 +56,19 @@ module ieu (input  logic        clk, reset,
   logic [4:0]  ALUControlE;
   logic        EnDE, ValidEReg, HoldE;
   logic [31:0] RD1NextE, RD2NextE;
+  logic        MulE, MulStart, MulBusy, MulDone, MulAck;
+  logic [31:0] MulResultE, ALUResultOnlyE;
 
   // D/E handshake: accept when the stage is empty or being drained
   // HW1 Task 2: a multiply must stay in E until its result is ready, and
   // must not be offered to the Memory stage before that.
-  assign ReadyE = ~ValidEReg | ReadyM;
+  assign ReadyE = ~ValidEReg | (ReadyM & ValidE);
   assign EnDE   = ValidD & ReadyE;
-  assign ValidE = ValidEReg;
+  assign ValidE = (ValidEReg & ~MulE) | MulAck;
+  assign MulStart = ValidEReg & MulE & ~MulBusy & ReadyM;
+  assign MulAck = ValidEReg & MulE & MulDone & ReadyM;
+
+  assign ALUResultE = MulE ? MulResultE : ALUResultOnlyE;
 
   // D/E valid bit
   always_ff @(posedge clk)
@@ -85,11 +92,11 @@ module ieu (input  logic        clk, reset,
   flopenr #(3)  funct3reg(.clk(clk), .reset(reset), .en(EnDE), .D(Funct3D), .Q(Funct3E));
   // HW1 Task 1/2: the control register carries ALUControl and the new
   // multiply control bit; adjust its width
-  flopenr #(15) ctrlreg(.clk(clk), .reset(reset), .en(EnDE),
+  flopenr #(16) ctrlreg(.clk(clk), .reset(reset), .en(EnDE),
                         .D({RegWriteD, MemWriteD, BranchD, JumpD, JalrD, ResultSrcD,
-                            ALUSrcAD, ALUSrcBD, ALUControlD}),
+                            ALUSrcAD, ALUSrcBD, ALUControlD, MulD}),
                         .Q({RegWriteE, MemWriteE, BranchE, JumpE, JalrE, ResultSrcE,
-                            ALUSrcAE, ALUSrcBE, ALUControlE}));
+                            ALUSrcAE, ALUSrcBE, ALUControlE, MulE}));
 
   // forwarding muxes: register operand / ResultW / ForwardDataM
   mux3 #(32) fwdamux(.D0(RD1E), .D1(ResultW), .D2(ForwardDataM), .S(ForwardAE), .Y(FwdAE));
@@ -100,11 +107,12 @@ module ieu (input  logic        clk, reset,
   mux2 #(32) srcbmux(.D0(WriteDataE), .D1(ImmExtE), .S(ALUSrcBE), .Y(SrcBE));
 
   // ALU and branch comparator (comparator uses the forwarded operands)
-  alu alu(.A(SrcAE), .B(SrcBE), .ALUControl(ALUControlE), .Y(ALUResultE));
+  alu alu(.A(SrcAE), .B(SrcBE), .ALUControl(ALUControlE), .Y(ALUResultOnlyE));
 
   // HW1 Task 2: instantiate mul here. Decide when it may start (see the
   // PCSrcE comment in the header), and send its result on to the Memory
   // stage so that forwarding keeps working.
+  mul mul (.clk(clk), .reset(reset), .Start(MulStart), .Ack(MulAck), .A(FwdAE), .B(WriteDataE), .Funct3(Funct3E), .Busy(MulBusy), .Done(MulDone), .Result(MulResultE));
   branchcmp bcmp(.A(FwdAE), .B(WriteDataE), .Funct3E(Funct3E), .TakenE(TakenE));
 
   // branch/jump target: PC + imm for branch/jal, ALU (rs1 + imm) for jalr
