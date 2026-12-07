@@ -36,7 +36,8 @@ module idu (input  logic        clk, reset,
             output logic [1:0]  ResultSrcD, ALUSrcAD,
             output logic        ALUSrcBD,
             // HW1 Task 1/2: wider ALUControlD, and the multiply control signal
-            output logic [4:0]  ALUControlD);
+            output logic [4:0]  ALUControlD,
+            output logic        MulD);
 
   logic [31:0] InstrD;
   logic [2:0]  ImmSrcD;
@@ -70,7 +71,7 @@ module idu (input  logic        clk, reset,
                .Funct7D(InstrD[31:25]), .Rs2D(Rs2D),
                .RegWriteD(RegWriteD), .ImmSrcD(ImmSrcD), .ALUSrcAD(ALUSrcAD),
                .ALUSrcBD(ALUSrcBD), .MemWriteD(MemWriteD), .ResultSrcD(ResultSrcD),
-               .BranchD(BranchD), .JumpD(JumpD), .JalrD(JalrD), .ALUControlD(ALUControlD));
+               .BranchD(BranchD), .JumpD(JumpD), .JalrD(JalrD), .ALUControlD(ALUControlD), .MulD(MulD));
 
   // register file, written by the Writeback stage
   regfile rf(.clk(clk), .WE3(RegWriteW), .A1(Rs1D), .A2(Rs2D), .A3(RdW),
